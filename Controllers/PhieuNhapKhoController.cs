@@ -34,7 +34,7 @@ namespace QuanLyKhoCafe.API.Controllers
 					x.NhaCungCapId,
 					TenNhaCungCap = x.NhaCungCap != null ? x.NhaCungCap.TenNhaCungCap : null,
 					x.NguoiLapId,
-					TenNguoiLap = x.NguoiLap.HoTen,
+					TenNguoiLap = x.NguoiLap != null ? x.NguoiLap.HoTen : null,
 					x.NguoiDuyetId,
 					TenNguoiDuyet = x.NguoiDuyet != null ? x.NguoiDuyet.HoTen : null,
 					x.NgayNhap,
@@ -46,7 +46,8 @@ namespace QuanLyKhoCafe.API.Controllers
 					{
 						ct.ChiTietPhieuNhapKhoId,
 						ct.NguyenVatLieuId,
-						ct.NguyenVatLieu.TenNguyenVatLieu,
+						MaNguyenVatLieu = ct.NguyenVatLieu != null ? ct.NguyenVatLieu.MaNguyenVatLieu : null,
+						TenNguyenVatLieu = ct.NguyenVatLieu != null ? ct.NguyenVatLieu.TenNguyenVatLieu : null,
 						ct.SoLuongNhap,
 						ct.DonGia,
 						ThanhTien = ct.SoLuongNhap * (ct.DonGia ?? 0),
@@ -76,7 +77,7 @@ namespace QuanLyKhoCafe.API.Controllers
 					x.NhaCungCapId,
 					TenNhaCungCap = x.NhaCungCap != null ? x.NhaCungCap.TenNhaCungCap : null,
 					x.NguoiLapId,
-					TenNguoiLap = x.NguoiLap.HoTen,
+					TenNguoiLap = x.NguoiLap != null ? x.NguoiLap.HoTen : null,
 					x.NguoiDuyetId,
 					TenNguoiDuyet = x.NguoiDuyet != null ? x.NguoiDuyet.HoTen : null,
 					x.NgayNhap,
@@ -88,7 +89,8 @@ namespace QuanLyKhoCafe.API.Controllers
 					{
 						ct.ChiTietPhieuNhapKhoId,
 						ct.NguyenVatLieuId,
-						ct.NguyenVatLieu.TenNguyenVatLieu,
+						MaNguyenVatLieu = ct.NguyenVatLieu != null ? ct.NguyenVatLieu.MaNguyenVatLieu : null,
+						TenNguyenVatLieu = ct.NguyenVatLieu != null ? ct.NguyenVatLieu.TenNguyenVatLieu : null,
 						ct.SoLuongNhap,
 						ct.DonGia,
 						ThanhTien = ct.SoLuongNhap * (ct.DonGia ?? 0),
@@ -109,6 +111,11 @@ namespace QuanLyKhoCafe.API.Controllers
 		[HttpPost]
 		public async Task<IActionResult> TaoPhieuNhap([FromBody] TaoPhieuNhapKhoDto dto)
 		{
+			if (dto == null)
+			{
+				return BadRequest("Dữ liệu phiếu nhập không hợp lệ.");
+			}
+
 			var nguoiLap = await _context.NguoiDungs.FindAsync(dto.NguoiLapId);
 
 			if (nguoiLap == null)
@@ -205,114 +212,125 @@ namespace QuanLyKhoCafe.API.Controllers
 					}
 				});
 			}
-			catch
+			catch (Exception ex)
 			{
 				await transaction.RollbackAsync();
-				return BadRequest("Có lỗi xảy ra khi tạo phiếu nhập kho.");
+
+				return BadRequest(new
+				{
+					message = "Có lỗi xảy ra khi tạo phiếu nhập kho.",
+					error = ex.Message,
+					innerError = ex.InnerException?.Message
+				});
 			}
 		}
 
 		// PUT: api/PhieuNhapKho/1/duyet
 		[HttpPut("{id}/duyet")]
-		public async Task<IActionResult> DuyetPhieuNhap(int id, [FromBody] DuyetPhieuNhapKhoDto dto)
+		public async Task<IActionResult> DuyetPhieuNhapKho(
+			int id,
+			[FromBody] DuyetPhieuNhapKhoDto dto
+		)
 		{
-			var phieu = await _context.PhieuNhapKhos
-				.Include(x => x.ChiTietPhieuNhapKhos)
-				.FirstOrDefaultAsync(x => x.PhieuNhapKhoId == id);
-
-			if (phieu == null)
+			if (dto == null || dto.NguoiDuyetId <= 0)
 			{
-				return NotFound("Không tìm thấy phiếu nhập kho.");
-			}
-
-			if (phieu.TrangThai == "DaDuyet")
-			{
-				return BadRequest("Phiếu nhập kho đã được duyệt trước đó.");
-			}
-
-			if (phieu.TrangThai == "TuChoi")
-			{
-				return BadRequest("Không thể duyệt phiếu đã bị từ chối.");
-			}
-
-			var nguoiDuyet = await _context.NguoiDungs.FindAsync(dto.NguoiDuyetId);
-
-			if (nguoiDuyet == null)
-			{
-				return BadRequest("Người duyệt không tồn tại.");
-			}
-
-			if (!phieu.ChiTietPhieuNhapKhos.Any())
-			{
-				return BadRequest("Phiếu nhập kho chưa có chi tiết nguyên vật liệu.");
+				return BadRequest("Người duyệt không hợp lệ.");
 			}
 
 			using var transaction = await _context.Database.BeginTransactionAsync();
 
 			try
 			{
+				var phieu = await _context.PhieuNhapKhos
+					.Include(x => x.ChiTietPhieuNhapKhos)
+					.FirstOrDefaultAsync(x => x.PhieuNhapKhoId == id);
+
+				if (phieu == null)
+				{
+					return BadRequest("Không tìm thấy phiếu nhập kho.");
+				}
+
+				if (phieu.TrangThai == "DaDuyet")
+				{
+					return BadRequest("Phiếu nhập kho đã được duyệt trước đó.");
+				}
+
+				if (phieu.TrangThai == "TuChoi")
+				{
+					return BadRequest("Không thể duyệt phiếu đã bị từ chối.");
+				}
+
+				if (phieu.TrangThai != "ChoDuyet")
+				{
+					return BadRequest("Chỉ được duyệt phiếu đang ở trạng thái Chờ duyệt.");
+				}
+
+				if (phieu.ChiTietPhieuNhapKhos == null || !phieu.ChiTietPhieuNhapKhos.Any())
+				{
+					return BadRequest("Phiếu nhập kho phải có ít nhất một nguyên vật liệu.");
+				}
+
+				var nguoiDuyet = await _context.NguoiDungs
+					.FirstOrDefaultAsync(x => x.NguoiDungId == dto.NguoiDuyetId);
+
+				if (nguoiDuyet == null)
+				{
+					return BadRequest("Người duyệt không tồn tại.");
+				}
+
 				foreach (var chiTiet in phieu.ChiTietPhieuNhapKhos)
 				{
+					if (chiTiet.SoLuongNhap <= 0)
+					{
+						return BadRequest(
+							$"Số lượng nhập của nguyên vật liệu ID = {chiTiet.NguyenVatLieuId} không hợp lệ."
+						);
+					}
+
 					var nguyenVatLieu = await _context.NguyenVatLieus
 						.FirstOrDefaultAsync(x => x.NguyenVatLieuId == chiTiet.NguyenVatLieuId);
 
 					if (nguyenVatLieu == null)
 					{
-						return BadRequest($"Nguyên vật liệu Id = {chiTiet.NguyenVatLieuId} không tồn tại.");
+						return BadRequest(
+							$"Không tìm thấy nguyên vật liệu ID = {chiTiet.NguyenVatLieuId}."
+						);
 					}
 
-					var tonTruoc = nguyenVatLieu.TonHienTai;
-					var tonSau = tonTruoc + chiTiet.SoLuongNhap;
-
-					nguyenVatLieu.TonHienTai = tonSau;
-
-					var lichSu = new LichSuTonKho
-					{
-						NguyenVatLieuId = nguyenVatLieu.NguyenVatLieuId,
-						LoaiGiaoDich = "NhapKho",
-						BangLienQuan = "PhieuNhapKho",
-						BanGhiLienQuanId = phieu.PhieuNhapKhoId,
-						SoLuongThayDoi = chiTiet.SoLuongNhap,
-						TonTruoc = tonTruoc,
-						TonSau = tonSau,
-						NguoiThucHienId = dto.NguoiDuyetId,
-						ThoiGian = DateTime.Now,
-						GhiChu = $"Duyệt phiếu nhập {phieu.MaPhieuNhap}"
-					};
-
-					_context.LichSuTonKhos.Add(lichSu);
+					nguyenVatLieu.TonHienTai += chiTiet.SoLuongNhap;
 				}
 
-				phieu.TrangThai = "DaDuyet";
 				phieu.NguoiDuyetId = dto.NguoiDuyetId;
 				phieu.NgayDuyet = DateTime.Now;
+				phieu.TrangThai = "DaDuyet";
 
 				await _context.SaveChangesAsync();
 				await transaction.CommitAsync();
 
 				return Ok(new
 				{
-					message = "Duyệt phiếu nhập kho thành công. Tồn kho đã được cộng.",
-					data = new
-					{
-						phieu.PhieuNhapKhoId,
-						phieu.MaPhieuNhap,
-						phieu.TrangThai,
-						phieu.NguoiDuyetId,
-						phieu.NgayDuyet
-					}
+					message = "Duyệt phiếu nhập kho thành công."
 				});
 			}
-			catch
+			catch (Exception ex)
 			{
 				await transaction.RollbackAsync();
-				return BadRequest("Có lỗi xảy ra khi duyệt phiếu nhập kho.");
+
+				return BadRequest(new
+				{
+					message = "Có lỗi xảy ra khi duyệt phiếu nhập kho.",
+					error = ex.Message,
+					innerError = ex.InnerException?.Message
+				});
 			}
 		}
 
 		// PUT: api/PhieuNhapKho/1/tu-choi
 		[HttpPut("{id}/tu-choi")]
-		public async Task<IActionResult> TuChoiPhieuNhap(int id, [FromBody] TuChoiPhieuNhapKhoDto dto)
+		public async Task<IActionResult> TuChoiPhieuNhap(
+			int id,
+			[FromBody] TuChoiPhieuNhapKhoDto dto
+		)
 		{
 			var phieu = await _context.PhieuNhapKhos.FindAsync(id);
 
@@ -327,7 +345,7 @@ namespace QuanLyKhoCafe.API.Controllers
 			}
 
 			phieu.TrangThai = "TuChoi";
-			phieu.GhiChu = string.IsNullOrWhiteSpace(dto.LyDoTuChoi)
+			phieu.GhiChu = string.IsNullOrWhiteSpace(dto?.LyDoTuChoi)
 				? phieu.GhiChu
 				: dto.LyDoTuChoi;
 
@@ -338,6 +356,56 @@ namespace QuanLyKhoCafe.API.Controllers
 				message = "Từ chối phiếu nhập kho thành công.",
 				data = phieu
 			});
+		}
+
+		// DELETE: api/PhieuNhapKho/1
+		[HttpDelete("{id}")]
+		public async Task<IActionResult> XoaPhieuNhap(int id)
+		{
+			var phieu = await _context.PhieuNhapKhos
+				.Include(x => x.ChiTietPhieuNhapKhos)
+				.FirstOrDefaultAsync(x => x.PhieuNhapKhoId == id);
+
+			if (phieu == null)
+			{
+				return NotFound("Không tìm thấy phiếu nhập kho.");
+			}
+
+			if (phieu.TrangThai == "DaDuyet")
+			{
+				return BadRequest("Không thể xóa phiếu nhập kho đã duyệt.");
+			}
+
+			using var transaction = await _context.Database.BeginTransactionAsync();
+
+			try
+			{
+				if (phieu.ChiTietPhieuNhapKhos.Any())
+				{
+					_context.ChiTietPhieuNhapKhos.RemoveRange(phieu.ChiTietPhieuNhapKhos);
+				}
+
+				_context.PhieuNhapKhos.Remove(phieu);
+
+				await _context.SaveChangesAsync();
+				await transaction.CommitAsync();
+
+				return Ok(new
+				{
+					message = "Xóa phiếu nhập kho thành công."
+				});
+			}
+			catch (Exception ex)
+			{
+				await transaction.RollbackAsync();
+
+				return BadRequest(new
+				{
+					message = "Có lỗi xảy ra khi xóa phiếu nhập kho.",
+					error = ex.Message,
+					innerError = ex.InnerException?.Message
+				});
+			}
 		}
 
 		private static string TaoMaPhieuNhap()

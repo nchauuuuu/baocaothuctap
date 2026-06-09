@@ -1,23 +1,33 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using QuanLyKhoCafe.API.Data;
-using System.Text.Json.Serialization;
+using QuanLyKhoCafe.API.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers()
-	.AddJsonOptions(options =>
-	{
-		options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
-	});
-
-builder.Services.AddDbContext<QuanLyKhoCafeDbContext>(options =>
-	options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Add services to the container.
+builder.Services.AddControllers();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// DbContext của bro nếu có thì giữ nguyên
+builder.Services.AddDbContext<QuanLyKhoCafeDbContext>(options =>
+	options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// CORS cho React
+builder.Services.AddCors(options =>
+{
+	options.AddPolicy("AllowReactApp", policy =>
+	{
+		policy.WithOrigins("http://localhost:5173")
+			  .AllowAnyHeader()
+			  .AllowAnyMethod();
+	});
+});
+
 var app = builder.Build();
 
+// Swagger
 if (app.Environment.IsDevelopment())
 {
 	app.UseSwagger();
@@ -25,6 +35,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Bắt buộc đặt trước Authorization và MapControllers
+app.UseCors("AllowReactApp");
 
 app.UseAuthorization();
 
